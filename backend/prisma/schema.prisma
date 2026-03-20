@@ -1,0 +1,128 @@
+// AutoApply AI — Prisma Schema
+// SQLite for dev (zero-config), PostgreSQL for production
+// Switch: change provider and DATABASE_URL in .env
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  isActive     Boolean  @default(true)
+
+  preferences  UserPreferences?
+  resumes      Resume[]
+  jobs         Job[]
+  applications Application[]
+  auditLogs    AuditLog[]
+}
+
+model UserPreferences {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  targetRoles         String   @default("[]")  // JSON array stored as string
+  skills              String   @default("[]")
+  targetLocations     String   @default("[]")
+  experienceYears     Int      @default(0)
+  minSalary           Int?
+  maxSalary           Int?
+  platforms           String   @default("[\"linkedin\"]")
+  manualApproval      Boolean  @default(true)
+  autoApplyEnabled    Boolean  @default(false)
+  maxAppsPerDay       Int      @default(10)
+  minMatchScore       Int      @default(65)
+  blacklistedCompanies String  @default("[]")
+  notifyEmail         String?
+  emailNotifications  Boolean  @default(false)
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Resume {
+  id         String   @id @default(uuid())
+  userId     String
+  name       String
+  filePath   String
+  rawText    String
+  parsedData String   @default("{}")  // JSON
+  atsScore   Int      @default(0)
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+}
+
+model Job {
+  id                 String   @id @default(uuid())
+  userId             String
+  platformJobId      String
+  platform           String   // linkedin | naukri | indeed
+  title              String
+  company            String
+  location           String   @default("")
+  description        String   @default("")
+  salary             String   @default("")
+  jobType            String   @default("")
+  experienceRequired String   @default("")
+  easyApply          Boolean  @default(false)
+  jobUrl             String   @default("")
+  relevanceScore     Int      @default(0)
+  skillMatchScore    Int      @default(0)
+  decision           String   @default("pending") // apply|skip|manual_review|pending
+  scrapedAt          DateTime @default(now())
+  rawData            String   @default("{}")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  @@unique([userId, platform, platformJobId])
+}
+
+model Application {
+  id              String      @id @default(uuid())
+  userId          String
+  jobId           String
+  resumeId        String?
+  status          String      @default("pending") // pending|applied|skipped|failed|manual_review|interview|rejected|offer
+  matchScore      Int         @default(0)
+  tailoredSummary String?
+  coverLetter     String?
+  questionsAnswered String    @default("[]")
+  appliedAt       DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  errorMessage    String?
+  taskId          String?
+  notes           String?
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  job    Job     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  resume Resume? @relation(fields: [resumeId], references: [id])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String
+  action     String
+  entityType String
+  entityId   String
+  details    String   @default("{}")
+  success    Boolean  @default(true)
+  error      String?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
